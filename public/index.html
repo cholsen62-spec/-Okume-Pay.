@@ -1,0 +1,91 @@
+<!doctype html>
+<html lang="fr">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#123c2b">
+  <meta name="description" content="OKOUME PAY — espace de gestion de demandes de paiement pour les entreprises.">
+  <link rel="icon" href="/favicon.svg" type="image/svg+xml">
+  <title>OKOUME PAY — Votre activité, en mouvement</title>
+  <link rel="stylesheet" href="/styles.css">
+  <script src="/app.js" defer></script>
+</head>
+<body>
+  <div class="shell">
+    <aside class="sidebar" id="sidebar">
+      <a class="brand" href="/" aria-label="OKOUME PAY, accueil">
+        <span class="brand-mark">O</span><span><strong>OKOUME PAY</strong><small>BUILT IN GABON</small></span>
+      </a>
+      <div class="environment"><span></span> ESPACE ENTREPRISE</div>
+      <nav class="navigation" aria-label="Navigation principale">
+        <button class="nav-item active" data-view="overview"><span>▦</span>Vue d’ensemble</button>
+        <button class="nav-item" data-view="requests"><span>↗</span>Demandes de paiement</button>
+        <button class="nav-item" data-view="trade"><span>⌂</span>Commerce & Agro</button>
+        <button class="nav-item" data-view="connections"><span>◇</span>Connexions de paiement</button>
+        <button class="nav-item" data-view="settings"><span>⚙</span>Paramètres</button>
+      </nav>
+      <div class="sidebar-note">
+        <strong>Besoin d’un partenaire ?</strong>
+        <p>Les coordonnées de contact de l’équipe seront publiées après configuration.</p>
+      </div>
+      <div class="sidebar-footer">OKOUME PAY · PLATEFORME ENTREPRISE</div>
+    </aside>
+
+    <main class="main">
+      <header class="topbar">
+        <button class="mobile-menu" id="menu-button" aria-label="Ouvrir le menu">☰</button>
+        <div><div class="eyebrow" id="today-label">OKOUME PAY</div><h1 id="page-title">Vue d’ensemble</h1></div>
+        <div class="top-actions">
+          <span class="secure-pill"><span></span> Espace sécurisé</span>
+          <button class="avatar" id="profile-button" aria-label="Profil">?</button>
+          <button class="button button-quiet" id="logout-button" hidden>Déconnexion</button>
+        </div>
+      </header>
+
+      <section id="auth-view" class="auth-layout">
+        <div class="auth-hero">
+          <div class="eyebrow eyebrow-light">PENSÉ AU GABON, POUR LES ENTREPRISES</div>
+          <h2>Votre activité.<br><em>En mouvement.</em></h2>
+          <p>Un espace clair pour préparer vos encaissements et suivre vos demandes commerciales, avec des moyens de paiement activés uniquement après intégration réelle.</p>
+          <div class="auth-proof"><span>01</span> Vos demandes au même endroit <span>02</span> Aucune donnée de carte conservée</div>
+        </div>
+        <div class="auth-panel">
+          <div class="auth-tabs" role="tablist">
+            <button class="auth-tab selected" id="login-tab" role="tab" aria-selected="true">Connexion</button>
+            <button class="auth-tab" id="register-tab" role="tab" aria-selected="false">Créer un compte</button>
+          </div>
+          <form id="login-form" class="auth-form">
+            <h2>Bienvenue.</h2><p>Connectez-vous à votre espace entreprise.</p>
+            <label>Adresse e-mail<input name="email" type="email" autocomplete="email" required></label>
+            <label>Mot de passe<input name="password" type="password" autocomplete="current-password" required></label>
+            <button class="button button-primary full" type="submit">Ouvrir ma session <span>↗</span></button>
+          </form>
+          <form id="register-form" class="auth-form" hidden>
+            <h2>Créer votre espace.</h2><p>Un compte professionnel, sans solde fictif.</p>
+            <label>Nom complet<input name="name" autocomplete="name" minlength="2" maxlength="100" required></label>
+            <label>Adresse e-mail<input name="email" type="email" autocomplete="email" required></label>
+            <label>Mot de passe<input name="password" type="password" autocomplete="new-password" minlength="12" required><small>12 caractères minimum.</small></label>
+            <button class="button button-primary full" type="submit">Créer mon espace <span>↗</span></button>
+          </form>
+          <div class="security-note">Les moyens de paiement et le traitement des fonds ne sont pas activés sur cette plateforme.</div>
+          <p class="legal-copy">En continuant, vous acceptez les <a href="/terms.html">conditions d’utilisation</a> et la <a href="/privacy.html">politique de confidentialité</a>.</p>
+        </div>
+      </section>
+
+      <section id="workspace" hidden>
+        <div class="notice-banner"><span>i</span><div><strong>Informations financières non activées</strong><p>Ce compte permet de gérer des demandes de paiement. Aucun solde, transfert, paiement, change ou séquestre réel n’est fourni.</p></div></div>
+        <div class="welcome-row"><div><div class="eyebrow">VOTRE ESPACE ENTREPRISE</div><h2 id="welcome-heading">Bonjour.</h2><p>Voici l’activité enregistrée dans votre espace.</p></div><button class="button button-primary" data-action="new-request">＋ Créer une demande</button></div>
+        <div class="stat-grid">
+          <article class="stat-card primary-stat"><span>Demandes créées</span><strong id="request-count">0</strong><small>Références commerciales</small></article>
+          <article class="stat-card"><span>Moyens connectés</span><strong>0</strong><small>Aucun prestataire configuré</small></article>
+          <article class="stat-card"><span>Solde disponible</span><strong>—</strong><small>Non fourni par la plateforme</small></article>
+          <article class="stat-card"><span>Opérations traitées</span><strong>—</strong><small>Traitement des paiements inactif</small></article>
+        </div>
+        <div id="view-content"></div>
+      </section>
+      <div id="toast" class="toast" role="status" aria-live="polite"></div>
+      <footer class="footer"><span>© <span id="year"></span> OKOUME PAY</span><span>Built in Gabon · Connected to the World</span><span>Les services financiers dépendent de partenaires autorisés.</span></footer>
+    </main>
+  </div>
+</body>
+</html>
