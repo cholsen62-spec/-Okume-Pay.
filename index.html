@@ -1,0 +1,144 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <meta name="theme-color" content="#101d18">
+  <title>OKOUME PAY — Global Financial Ecosystem</title>
+  <link rel="icon" href="/favicon.svg" type="image/svg+xml">
+  <link rel="stylesheet" href="./styles.css">
+  <script src="./app.js" defer></script>
+</head>
+<body>
+<div class="app">
+  <aside class="sidebar" id="sidebar">
+    <div class="brand"><div class="logo">O</div><div><strong>OKOUME PAY</strong><small>TCO DIGITAL HUB · FINTECH</small></div></div>
+    <div class="nav-label">ESPACE PRINCIPAL</div>
+    <nav class="nav">
+      <button class="active" data-page="dashboard"><span class="ico">▦</span>Vue générale</button>
+      <button data-page="wallets"><span class="ico">◉</span>Portefeuilles</button>
+      <button data-page="transfers"><span class="ico">⇄</span>Transferts</button>
+      <button data-page="payments"><span class="ico">▣</span>Paiements</button>
+      <button data-page="transactions"><span class="ico">↕</span>Transactions</button>
+      <div class="nav-label">OUTILS FINANCIERS</div>
+      <button data-page="exchange"><span class="ico">◎</span>Change de devises</button>
+      <button data-page="business"><span class="ico">▤</span>Business</button>
+      <button data-page="escrow"><span class="ico">◇</span>Protection / Séquestre</button>
+      <button data-page="analytics"><span class="ico">▥</span>Analyses</button>
+      <div class="nav-label">COMPTE</div>
+      <button data-page="settings"><span class="ico">⚙</span>Paramètres</button>
+    </nav>
+    <div class="sidebar-bottom">OKOUME PAY © 2026<br>Built in Gabon. Connected to the World.<br><span style="color:#d8b66c">Mode démonstration</span></div>
+  </aside>
+  <main class="main">
+    <header class="topbar">
+      <div style="display:flex;align-items:center;gap:12px"><button class="icon-btn mobile-menu" id="menuBtn">☰</button><div><div class="eyebrow" id="dateLabel">ESPACE FINANCIER</div><h1 id="pageTitle">Vue générale</h1></div></div>
+      <div class="top-actions"><button class="icon-btn" id="themeBtn" title="Changer le thème">◐</button><button class="icon-btn" data-action="notifications">♧</button><div class="avatar">TC</div></div>
+    </header>
+
+    <section class="page active" id="dashboard">
+      <div class="grid stats">
+        <div class="card"><div class="stat-top">Solde total <span class="stat-icon">◉</span></div><div class="stat-value" id="totalBalance">1 250 000</div><div class="muted">XAF · Valeur de démonstration</div></div>
+        <div class="card"><div class="stat-top">Entrées du mois <span class="stat-icon">↙</span></div><div class="stat-value" id="totalIn">850 000</div><div class="positive">+12,8% · Simulation</div></div>
+        <div class="card"><div class="stat-top">Sorties du mois <span class="stat-icon">↗</span></div><div class="stat-value" id="totalOut">320 000</div><div class="muted">Données de démonstration</div></div>
+        <div class="card"><div class="stat-top">Transactions <span class="stat-icon">⇄</span></div><div class="stat-value" id="txCount">12</div><div class="muted">Sur cet espace de démonstration</div></div>
+      </div>
+      <div class="grid main-grid">
+        <div class="card balance-card"><div class="eyebrow" style="color:#c5d6ca">SOLDE PRINCIPAL · XAF</div><div class="balance-amount" id="heroBalance">1 250 000 FCFA</div><div class="muted">Portefeuille de démonstration</div><div class="balance-actions"><button data-action="transfer-modal">↗ Envoyer</button><button data-action="payment-modal">＋ Encaisser</button><button data-action="go-wallets">Voir les comptes</button></div></div>
+        <div class="card"><div class="panel-head"><h2>Mes devises</h2><span class="muted">Portefeuilles</span></div><div class="wallet-list" id="miniWallets"></div></div>
+      </div>
+      <div class="grid main-grid">
+        <div><div class="section-title"><h2>Activité récente</h2><span data-action="go-transactions" style="cursor:pointer">Tout voir →</span></div><div class="card table-wrap"><table class="table"><thead><tr><th>OPÉRATION</th><th>DATE</th><th>STATUT</th><th>MONTANT</th></tr></thead><tbody id="recentRows"></tbody></table></div></div>
+        <div><div class="section-title"><h2>Accès rapide</h2></div><div class="card grid" style="grid-template-columns:1fr 1fr;gap:10px"><button class="button light" data-action="transfer-modal">↗ Transférer</button><button class="button light" data-action="payment-modal">＋ Paiement</button><button class="button light" data-action="go-exchange">◎ Convertir</button><button class="button light" data-action="go-business">▤ Business</button></div><div class="notice">Les montants, opérations et soldes affichés sont fictifs. Aucun argent réel n'est déplacé.</div></div>
+      </div>
+    </section>
+
+    <section class="page" id="wallets">
+      <div class="section-title"><h2>Vos portefeuilles multidevises</h2><span>Vue de démonstration</span></div>
+      <div class="grid stats" id="walletCards"></div>
+      <div class="card"><div class="panel-head"><h2>Répartition des devises</h2></div><div id="walletDetails" class="wallet-list"></div></div>
+    </section>
+
+    <section class="page" id="transfers">
+      <div class="card" style="max-width:700px"><div class="panel-head"><h2>Effectuer un transfert</h2><span class="muted">Simulation</span></div>
+        <div class="notice">Cette fonction simule une opération dans votre navigateur. Elle n'envoie pas d'argent à une banque ou à un numéro Mobile Money.</div>
+        <form id="transferForm"><div class="field"><label>Nom du bénéficiaire</label><input name="beneficiary" required placeholder="Nom complet"></div><div class="field"><label>Numéro ou référence du bénéficiaire</label><input name="reference" required placeholder="+241 ... / Référence"></div><div class="form-grid"><div class="field"><label>Montant</label><input name="amount" type="number" min="1" required placeholder="Ex. 25000"></div><div class="field"><label>Devise</label><select name="currency"><option>XAF</option><option>EUR</option><option>USD</option><option>RWF</option><option>KES</option></select></div></div><button class="button" type="submit">Confirmer la simulation →</button></form>
+      </div>
+    </section>
+
+    <section class="page" id="payments">
+      <div class="grid feature-grid">
+        <div class="card feature"><div class="big-icon">🔗</div><h3>Liens de paiement</h3><p>Créez un lien de paiement de démonstration à partager avec vos clients.</p><button class="button light" data-action="payment-modal">Créer un lien</button></div>
+        <div class="card feature"><div class="big-icon">▣</div><h3>Checkout marchand</h3><p>Interface de paiement destinée aux boutiques et aux entreprises.</p><button class="button light" data-action="checkout-info">Voir le module</button></div>
+        <div class="card feature"><div class="big-icon">↻</div><h3>Paiements récurrents</h3><p>Concept de facturation périodique pour les abonnements.</p><button class="button light" data-action="subscriptions-info">Configurer</button></div>
+      </div>
+      <div class="section-title"><h2>Liens générés</h2></div><div class="card table-wrap"><table class="table"><thead><tr><th>RÉFÉRENCE</th><th>DESCRIPTION</th><th>MONTANT</th><th>LIEN</th></tr></thead><tbody id="paymentRows"></tbody></table></div>
+    </section>
+
+    <section class="page" id="transactions">
+      <div class="section-title"><h2>Historique des transactions</h2><button class="button light" data-action="export-csv">↓ Exporter CSV</button></div>
+      <div class="card table-wrap"><table class="table"><thead><tr><th>OPÉRATION</th><th>DATE</th><th>RÉFÉRENCE</th><th>STATUT</th><th>MONTANT</th></tr></thead><tbody id="allRows"></tbody></table></div>
+    </section>
+
+    <section class="page" id="exchange">
+      <div class="grid main-grid">
+        <div class="card"><div class="panel-head"><h2>Convertisseur de devises</h2><span class="muted">Taux indicatifs fixes</span></div>
+          <div class="field"><label>Montant à convertir</label><input id="fxAmount" type="number" value="100000" min="0"></div>
+          <div class="form-grid"><div class="field"><label>De</label><select id="fxFrom"><option>XAF</option><option>EUR</option><option>USD</option><option>RWF</option><option>KES</option></select></div><div class="field"><label>Vers</label><select id="fxTo"><option>EUR</option><option>XAF</option><option>USD</option><option>RWF</option><option>KES</option></select></div></div>
+          <div style="background:var(--bg);padding:20px;border-radius:12px;margin:10px 0"><div class="muted">Résultat indicatif</div><div class="stat-value" id="fxResult">152,45 EUR</div><div class="muted" id="fxRate">Taux de démonstration</div></div><button class="button" data-action="fx-info">Convertir (démo)</button>
+        </div>
+        <div class="card"><h2 style="font:800 16px Manrope">Devises disponibles</h2><div class="wallet-list" style="margin-top:15px" id="fxCurrencies"></div><div class="notice">Les taux sont fictifs et ne doivent pas être utilisés pour une opération financière réelle.</div></div>
+      </div>
+    </section>
+
+    <section class="page" id="business">
+      <div class="grid feature-grid">
+        <div class="card feature"><div class="big-icon">🏢</div><h3>Compte entreprise</h3><p>Espace de gestion pour commerçants, PME et sociétés.</p><span class="status pending">À connecter</span></div>
+        <div class="card feature"><div class="big-icon">🧾</div><h3>Facturation</h3><p>Préparez vos factures, références et suivis clients.</p><button class="button light" data-action="billing-info">Ouvrir</button></div>
+        <div class="card feature"><div class="big-icon">📊</div><h3>Rapports financiers</h3><p>Suivi des flux, revenus, dépenses et exports.</p><button class="button light" data-action="go-analytics">Consulter</button></div>
+      </div>
+    </section>
+
+    <section class="page" id="escrow">
+      <div class="card" style="max-width:800px"><div class="panel-head"><h2>OKOUME PROTECT — Séquestre</h2><span class="status pending">Prototype</span></div>
+        <div class="notice">Un véritable service de séquestre exige un cadre juridique, un partenaire financier autorisé, des contrats et des procédures de litige. Ce prototype ne conserve pas de fonds.</div>
+        <form id="escrowForm"><div class="field"><label>Description de la transaction</label><input name="description" required placeholder="Ex. Vente de matériel"></div><div class="form-grid"><div class="field"><label>Nom de l'acheteur</label><input name="buyer" required></div><div class="field"><label>Nom du vendeur</label><input name="seller" required></div></div><div class="field"><label>Montant XAF</label><input name="amount" type="number" min="1" required></div><button class="button" type="submit">Créer le dossier de démonstration</button></form>
+        <div class="section-title"><h2>Dossiers créés</h2></div><div id="escrowList" class="wallet-list"></div>
+      </div>
+    </section>
+
+    <section class="page" id="analytics">
+      <div class="grid stats"><div class="card"><div class="muted">Volume simulé</div><div class="stat-value">2,45 M</div><div class="muted">XAF</div></div><div class="card"><div class="muted">Transactions</div><div class="stat-value" id="analyticsCount">12</div><div class="muted">Toutes opérations</div></div><div class="card"><div class="muted">Taux de succès</div><div class="stat-value">98,2%</div><div class="muted">Valeur illustrative</div></div><div class="card"><div class="muted">Disponibilité</div><div class="stat-value">—</div><div class="muted">Non mesurée</div></div></div>
+      <div class="card"><div class="panel-head"><h2>Activité mensuelle illustrative</h2><span class="muted">Données fictives</span></div><div class="chart" id="chart"></div></div>
+    </section>
+
+    <section class="page" id="settings">
+      <div class="card" style="max-width:720px"><div class="panel-head"><h2>Paramètres de l'espace</h2></div>
+        <div class="field"><label>Nom de la plateforme</label><input value="OKOUME PAY" readonly></div>
+        <div class="field"><label>Société mère</label><input value="TCO Digital Hub" readonly></div>
+        <div class="field"><label>Nom commercial associé</label><input value="TCO Studio · Digital & Technology" readonly></div>
+        <div class="field"><label>Branche fintech</label><input value="OKOUMÉ PAY" readonly></div>
+        <div class="field"><label>Fondateur / responsable</label><input value="TCHIBINDA Chrislain Olsen" readonly></div>
+        <div class="field"><label>E-mail professionnel</label><input value="tchibinda.christ@gmail.com" readonly></div>
+        <div class="field"><label>WhatsApp professionnel</label><input value="+250796144304" readonly></div>
+        <div class="form-grid">
+          <div class="field"><label>Momo</label><input value="+250796144304" readonly></div>
+          <div class="field"><label>Airtel Money</label><input value="+24177587938" readonly></div>
+        </div>
+        <div class="form-grid">
+          <div class="field"><label>Moov Money</label><input value="+24166015732" readonly></div>
+          <div class="field"><label>Paiement en ligne</label><input value="PayPal Commerce · À configurer" readonly></div>
+        </div>
+        <div class="field"><label>Marché de lancement envisagé</label><input value="Gabon · CEMAC · International" readonly></div>
+        <div class="field"><label>Mode</label><input value="Sandbox / Démonstration" readonly></div>
+        <button class="button light" data-action="reset-local">Réinitialiser les données locales</button>
+        <div class="notice">Cette interface ne dispose pas encore d'authentification réelle, de serveur sécurisé, de vérification KYC ni de connexion bancaire. Ne saisissez aucune donnée sensible.</div>
+      </div>
+    </section>
+  </main>
+</div>
+
+<div class="modal-bg" id="modalBg"><div class="modal"><div class="modal-head"><h2 id="modalTitle">Nouvelle opération</h2><button class="close" data-action="close-modal">✕</button></div><div id="modalContent"></div></div></div>
+<div class="toast" id="toast"></div>
+</body>
+</html>
