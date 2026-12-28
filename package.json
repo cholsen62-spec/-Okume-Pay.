@@ -2,7 +2,7 @@
   "name": "okoume-pay",
   "version": "1.2.0",
   "private": true,
-  "description": "OKOUME PAY account and merchant-request platform",
+  "description": "OKOUMÉ PAY × TCO DIGITAL HUB prototype and API",
   "engines": {
     "node": ">=20"
   },

@@ -81,7 +81,11 @@ function createApp(options = {}) {
   app.disable("x-powered-by");
   app.set("trust proxy", 1);
   app.use(helmet());
-  app.use(express.json({ limit: "16kb", strict: true }));
+  app.use(express.json({
+    limit: "16kb",
+    strict: true,
+    verify: (req, _res, buffer) => { req.rawBody = Buffer.from(buffer); }
+  }));
 
   const authLimiter = rateLimit({
     windowMs: 15 * 60 * 1000,
@@ -90,13 +94,33 @@ function createApp(options = {}) {
     legacyHeaders: false,
     message: { error: "Trop de tentatives. Réessayez dans quelques minutes." }
   });
+  const checkoutLimiter = rateLimit({
+    windowMs: 15 * 60 * 1000,
+    limit: 30,
+    standardHeaders: "draft-8",
+    legacyHeaders: false,
+    message: { error: "Trop de demandes. Réessayez dans quelques minutes." }
+  });
+  const allowedOrigins = new Set((process.env.ALLOWED_ORIGIN || "").split(",").map((origin) => origin.trim()).filter(Boolean));
 
   app.use((req, res, next) => {
-    if (!["POST", "PUT", "PATCH", "DELETE"].includes(req.method)) return next();
     const origin = req.get("origin");
+    if (req.method === "OPTIONS") {
+      if (!origin || !allowedOrigins.has(origin)) return sendError(res, 403, "Origine non autorisée.");
+      res.setHeader("Access-Control-Allow-Origin", origin);
+      res.setHeader("Access-Control-Allow-Methods", "GET, POST, OPTIONS");
+      res.setHeader("Access-Control-Allow-Headers", "Content-Type, X-Signature-256");
+      res.vary("Origin");
+      return res.status(204).end();
+    }
+    if (origin && allowedOrigins.has(origin)) {
+      res.setHeader("Access-Control-Allow-Origin", origin);
+      res.vary("Origin");
+    }
+    if (!["POST", "PUT", "PATCH", "DELETE"].includes(req.method)) return next();
     if (!origin) return next();
     try {
-      if (new URL(origin).host !== req.get("host")) {
+      if (!allowedOrigins.has(origin) && new URL(origin).host !== req.get("host")) {
         return sendError(res, 403, "Origine non autorisée.");
       }
     } catch {
@@ -107,6 +131,55 @@ function createApp(options = {}) {
 
   app.get("/api/health", (_req, res) => {
     res.json({ status: "ok", app: "OKOUME PAY", paymentProcessing: "not_configured" });
+  });
+
+  app.post("/api/checkout-link", checkoutLimiter, (req, res) => {
+    const description = typeof req.body?.description === "string" ? req.body.description.trim() : "";
+    const amount = req.body?.amount;
+    const currency = typeof req.body?.currency === "string" ? req.body.currency.toUpperCase() : "XAF";
+    if (!description || description.length > 160) return sendError(res, 400, "Description requise (160 caractères maximum).");
+    if (typeof amount !== "number" || !Number.isFinite(amount) || amount <= 0 || amount > 1_000_000_000_000) {
+      return sendError(res, 400, "Montant invalide.");
+    }
+    if (!SUPPORTED_CURRENCIES.has(currency)) return sendError(res, 400, "Devise non prise en charge.");
+    const minorFactor = ["XAF", "XOF", "RWF"].includes(currency) ? 1 : 100;
+    const amountMinor = Math.round(amount * minorFactor);
+    if (!Number.isSafeInteger(amountMinor) || Math.abs(amount * minorFactor - amountMinor) > 1e-8) {
+      return sendError(res, 400, "Le montant ne peut pas être représenté dans cette devise.");
+    }
+    res.status(201).json({
+      ok: true,
+      ref: `PAY_${crypto.randomBytes(8).toString("hex").toUpperCase()}`,
+      description,
+      amount,
+      amountMinor,
+      currency,
+      checkoutUrl: null,
+      status: "not_configured",
+      paymentProcessing: false,
+      note: "Référence de démonstration uniquement. Aucun checkout ou paiement réel n'est créé."
+    });
+  });
+
+  app.post("/api/webhooks/psp", (req, res) => {
+    const secret = process.env.OKP_WEBHOOK_SECRET;
+    if (!secret) return sendError(res, 503, "La vérification webhook n'est pas configurée.");
+    const signature = req.get("x-signature-256") || "";
+    const match = signature.match(/^sha256=([a-f0-9]{64})$/i);
+    if (!match || !req.rawBody) return sendError(res, 401, "Signature webhook invalide.");
+    const expected = crypto.createHmac("sha256", secret).update(req.rawBody).digest();
+    const received = Buffer.from(match[1], "hex");
+    if (received.length !== expected.length || !crypto.timingSafeEqual(received, expected)) {
+      return sendError(res, 401, "Signature webhook invalide.");
+    }
+    const eventType = typeof req.body?.type === "string" ? req.body.type.slice(0, 100) : "payment.update";
+    return res.json({
+      ok: true,
+      received: true,
+      processed: false,
+      eventType,
+      note: "Événement vérifié uniquement. Aucun paiement ni solde n'est mis à jour."
+    });
   });
 
   app.post("/api/auth/register", authLimiter, (req, res) => {

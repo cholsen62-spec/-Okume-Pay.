@@ -1,92 +1,413 @@
 "use strict";
 
-const esc=s=>String(s).replace(/&/g,"&amp;").replace(/</g,"&lt;").replace(/>/g,"&gt;").replace(/"/g,"&quot;").replace(/'/g,"&#39;");
-const initialWallets=[
- {code:"XAF",name:"Franc CFA BEAC",balance:1250000,symbol:"FCFA"},
- {code:"EUR",name:"Euro",balance:850,symbol:"€"},
- {code:"USD",name:"Dollar américain",balance:1200,symbol:"$"},
- {code:"RWF",name:"Franc rwandais",balance:450000,symbol:"FRw"},
- {code:"KES",name:"Shilling kényan",balance:25000,symbol:"KES"}
-];
-const initialTx=[
- {name:"Paiement marchand",detail:"Boutique partenaire · Exemple",date:"28 déc. 2026",ref:"OKP-2026-0012",status:"Terminé",amount:-45000,currency:"XAF"},
- {name:"Transfert reçu",detail:"Portefeuille · Exemple",date:"27 déc. 2026",ref:"OKP-2026-0011",status:"Terminé",amount:125000,currency:"XAF"},
- {name:"Conversion indicative",detail:"XAF vers EUR · Exemple",date:"26 déc. 2026",ref:"OKP-2026-0010",status:"Terminé",amount:-25000,currency:"XAF"},
- {name:"Crédit de démonstration",detail:"Opération fictive",date:"25 déc. 2026",ref:"OKP-2026-0009",status:"Terminé",amount:75000,currency:"XAF"}
-];
-let wallets=JSON.parse(localStorage.getItem("okp_wallets")||"null")||initialWallets;
-let transactions=JSON.parse(localStorage.getItem("okp_tx")||"null")||initialTx;
-let payments=JSON.parse(localStorage.getItem("okp_payments")||"[]");
-let escrows=JSON.parse(localStorage.getItem("okp_escrows")||"[]");
-const rates={XAF:1,EUR:655.957,USD:605,RWF:0.46,KES:4.65};
-const fmt=(n)=>new Intl.NumberFormat("fr-FR",{maximumFractionDigits:2}).format(n);
-function save(){localStorage.setItem("okp_wallets",JSON.stringify(wallets));localStorage.setItem("okp_tx",JSON.stringify(transactions));localStorage.setItem("okp_payments",JSON.stringify(payments));localStorage.setItem("okp_escrows",JSON.stringify(escrows))}
-function notify(msg){let t=document.getElementById("toast");t.textContent=msg;t.style.display="block";clearTimeout(window.toastTimer);window.toastTimer=setTimeout(()=>t.style.display="none",3200)}
-function go(page){document.querySelectorAll(".page").forEach(p=>p.classList.remove("active"));document.getElementById(page).classList.add("active");document.querySelectorAll(".nav button").forEach(b=>b.classList.toggle("active",b.dataset.page===page));let label=document.querySelector(`[data-page="${page}"]`);document.getElementById("pageTitle").textContent=label?label.textContent.trim():"OKOUME PAY";document.getElementById("sidebar").classList.remove("open");render()}
-document.querySelectorAll(".nav button").forEach(b=>b.addEventListener("click",()=>go(b.dataset.page)));
-document.getElementById("menuBtn").onclick=()=>document.getElementById("sidebar").classList.toggle("open");
-document.getElementById("themeBtn").onclick=()=>{document.body.classList.toggle("dark");localStorage.setItem("okp_dark",document.body.classList.contains("dark"))};
-if(localStorage.getItem("okp_dark")==="true")document.body.classList.add("dark");
-function render(){
- const x=wallets.find(w=>w.code==="XAF");
- document.getElementById("totalBalance").textContent=fmt(x.balance);
- document.getElementById("heroBalance").textContent=fmt(x.balance)+" FCFA";
- document.getElementById("txCount").textContent=transactions.length;
- document.getElementById("analyticsCount").textContent=transactions.length;
- document.getElementById("miniWallets").innerHTML=wallets.slice(0,4).map(walletHTML).join("");
- document.getElementById("walletCards").innerHTML=wallets.map(w=>`<div class="card"><div class="stat-top">${esc(w.code)}<span class="stat-icon">◉</span></div><div class="stat-value">${fmt(w.balance)}</div><div class="muted">${esc(w.name)}</div></div>`).join("");
- document.getElementById("walletDetails").innerHTML=wallets.map(walletHTML).join("");
- document.getElementById("recentRows").innerHTML=transactions.slice(0,5).map(txHTML).join("");
- document.getElementById("allRows").innerHTML=transactions.map(t=>`<tr><td><div class="tx-title">${esc(t.name)}</div><div class="tx-sub">${esc(t.detail||"")}</div></td><td>${esc(t.date)}</td><td>${esc(t.ref)}</td><td><span class="status">${esc(t.status)}</span></td><td class="${t.amount>=0?'amount-in':'amount-out'}">${t.amount>=0?"+":"−"}${fmt(Math.abs(t.amount))} ${esc(t.currency)}</td></tr>`).join("");
- document.getElementById("paymentRows").innerHTML=payments.length?payments.map(p=>`<tr><td>${esc(p.ref)}</td><td>${esc(p.description)}</td><td>${fmt(p.amount)} ${esc(p.currency)}</td><td><button class="button light" data-copy="${esc(p.link)}">Copier lien</button></td></tr>`).join(""):'<tr><td colspan="4" class="empty">Aucun lien créé.</td></tr>';
- document.getElementById("paymentRows").querySelectorAll("button[data-copy]").forEach(btn=>btn.onclick=()=>copyText(btn.dataset.copy));
- document.getElementById("escrowList").innerHTML=escrows.length?escrows.map(e=>`<div class="wallet-row"><div><strong>${esc(e.description)}</strong><div class="tx-sub">${esc(e.buyer)} → ${esc(e.seller)}</div></div><div style="text-align:right"><strong>${fmt(e.amount)} XAF</strong><div class="tx-sub"><span class="status pending">Démo · Non financé</span></div></div></div>`).join(""):'<div class="empty">Aucun dossier pour le moment.</div>';
- document.getElementById("fxCurrencies").innerHTML=wallets.map(walletHTML).join("");
- drawChart();calcFX();
-}
-function walletHTML(w){return `<div class="wallet-row"><div class="currency"><div class="coin">${esc(w.code)}</div><div><strong>${esc(w.name)}</strong><small>Portefeuille ${esc(w.code)}</small></div></div><div class="wallet-amount">${fmt(w.balance)} ${esc(w.symbol)}</div></div>`}
-function txHTML(t){return `<tr><td><div class="tx-title">${esc(t.name)}</div><div class="tx-sub">${esc(t.detail||"")}</div></td><td>${esc(t.date)}</td><td><span class="status">${esc(t.status)}</span></td><td class="${t.amount>=0?'amount-in':'amount-out'}">${t.amount>=0?"+":"−"}${fmt(Math.abs(t.amount))} ${esc(t.currency)}</td></tr>`}
-function today(){return new Date().toLocaleDateString("fr-FR",{day:"2-digit",month:"short",year:"numeric"})}
-function reference(){return "OKP-"+crypto.randomUUID().slice(0,8).toUpperCase()}
-function addTx(name,detail,amount,currency){transactions.unshift({name,detail,date:today(),ref:reference(),status:"Démo",amount,currency});save();render()}
-document.getElementById("transferForm").addEventListener("submit",e=>{e.preventDefault();let f=new FormData(e.target),amount=Number(f.get("amount")),currency=f.get("currency"),w=wallets.find(x=>x.code===currency);if(!w||amount<=0)return;if(w.balance<amount){notify("Solde de démonstration insuffisant.");return}w.balance-=amount;addTx("Transfert simulé","Vers "+f.get("beneficiary"),-amount,currency);e.target.reset();notify("Simulation enregistrée. Aucun transfert réel effectué.")});
-function openModal(type){let title="",html="";
- if(type==="transfer"){title="Nouveau transfert";html='<p class="muted">Rendez-vous dans la section Transferts pour remplir le formulaire complet.</p><button class="button" id="goTransferBtn">Ouvrir les transferts</button>'}
- if(type==="payment"){title="Créer un lien de paiement";html=`<form id="paymentForm"><div class="field"><label>Description</label><input name="description" required placeholder="Facture / commande"></div><div class="form-grid"><div class="field"><label>Montant</label><input name="amount" type="number" min="1" required></div><div class="field"><label>Devise</label><select name="currency"><option>XAF</option><option>EUR</option><option>USD</option></select></div></div><button class="button" type="submit">Générer le lien de démo</button></form>`}
- document.getElementById("modalTitle").textContent=title;document.getElementById("modalContent").innerHTML=html;document.getElementById("modalBg").classList.add("show");
- let gt=document.getElementById("goTransferBtn");if(gt)gt.onclick=()=>{closeModal();go("transfers")};
- let form=document.getElementById("paymentForm");if(form)form.onsubmit=e=>{e.preventDefault();let f=new FormData(form),origin=location.origin==="null"?"https://okoumepay.demo":location.origin,p={description:f.get("description"),amount:Number(f.get("amount")),currency:f.get("currency"),ref:reference(),link:origin+"/demo-payment/"+reference()};payments.unshift(p);save();closeModal();render();notify("Lien de démonstration créé.")};
-}
-function closeModal(){document.getElementById("modalBg").classList.remove("show")}
-document.getElementById("modalBg").addEventListener("click",e=>{if(e.target.id==="modalBg")closeModal()});
-document.getElementById("escrowForm").onsubmit=e=>{e.preventDefault();let f=new FormData(e.target);escrows.unshift({description:f.get("description"),buyer:f.get("buyer"),seller:f.get("seller"),amount:Number(f.get("amount"))});save();render();e.target.reset();notify("Dossier de démonstration créé.")};
-function calcFX(){let amount=Number(document.getElementById("fxAmount").value)||0,from=document.getElementById("fxFrom").value,to=document.getElementById("fxTo").value;let result=amount*rates[from]/rates[to];document.getElementById("fxResult").textContent=fmt(result)+" "+to;document.getElementById("fxRate").textContent="1 "+from+" ≈ "+fmt(rates[from]/rates[to])+" "+to+" · taux fictif"}
-["fxAmount","fxFrom","fxTo"].forEach(id=>document.getElementById(id).addEventListener("input",calcFX));
-function drawChart(){let values=[35,48,40,65,52,78,60,88,72,95,70,83],months=["Jan","Fév","Mar","Avr","Mai","Juin","Juil","Août","Sep","Oct","Nov","Déc"];document.getElementById("chart").innerHTML=values.map((v,i)=>`<div class="bar-wrap"><div class="bar" style="height:${v}%"></div><small>${months[i]}</small></div>`).join("")}
-function copyText(text){if(navigator.clipboard){navigator.clipboard.writeText(text).then(()=>notify("Lien copié."))}else notify(text)}
-function exportCSV(){let rows=[["Operation","Date","Reference","Status","Amount","Currency"],...transactions.map(t=>[t.name,t.date,t.ref,t.status,t.amount,t.currency])];let csv=rows.map(r=>r.map(v=>'"'+String(v).replace(/"/g,'""')+'"').join(";")).join("\n");let a=document.createElement("a");a.href=URL.createObjectURL(new Blob(["\ufeff"+csv],{type:"text/csv;charset=utf-8"}));a.download="okoume-pay-transactions.csv";a.click();URL.revokeObjectURL(a.href);notify("Export CSV téléchargé.");}
-document.getElementById("dateLabel").textContent=new Date().toLocaleDateString("fr-FR",{weekday:"long",day:"numeric",month:"long",year:"numeric"}).toUpperCase();
-render();
+(() => {
+  const keys = {
+    wallets: "okp_v4_wallets",
+    transactions: "okp_v4_tx",
+    payments: "okp_v4_payments",
+    escrows: "okp_v4_escrows",
+    agro: "okp_v4_agro",
+    beneficiaries: "okp_v4_beneficiaries",
+    card: "okp_v4_card",
+    config: "okp_v4_config",
+    theme: "okp_v4_dark"
+  };
+  const currencies = {
+    XAF: { name: "Franc CFA BEAC", symbol: "FCFA", rate: 1 },
+    XOF: { name: "Franc CFA BCEAO", symbol: "FCFA", rate: 1 },
+    EUR: { name: "Euro", symbol: "€", rate: 655.957 },
+    USD: { name: "Dollar américain", symbol: "$", rate: 605 },
+    RWF: { name: "Franc rwandais", symbol: "FRw", rate: 0.46 },
+    KES: { name: "Shilling kényan", symbol: "KES", rate: 4.65 }
+  };
+  const defaultWallets = Object.entries(currencies).map(([code, value]) => ({
+    code, name: value.name, symbol: value.symbol, balance: 0
+  }));
+  const publicChannels = [
+    { name: "MTN MoMo / WhatsApp (RW)", channel: "MTN MoMo", contact: "+250796144304" },
+    { name: "Airtel Money (GA)", channel: "Airtel Money", contact: "+24177587938" },
+    { name: "Moov Money (GA)", channel: "Moov Money", contact: "+24166015732" }
+  ];
+  const platforms = [
+    { name: "PayPal Commerce", desc: "Prestataire à connecter", url: "https://www.paypal.com/business" },
+    { name: "Stripe", desc: "Checkout hébergé", url: "https://dashboard.stripe.com" },
+    { name: "Flutterwave", desc: "Paiements Afrique", url: "https://dashboard.flutterwave.com" },
+    { name: "Paystack", desc: "Paiements régionaux", url: "https://dashboard.paystack.com" },
+    { name: "WhatsApp", desc: "Contact professionnel", url: "https://wa.me/250796144304" }
+  ];
+  const read = (key, fallback, check) => {
+    try {
+      const raw = localStorage.getItem(key);
+      if (raw === null) return fallback;
+      const value = JSON.parse(raw);
+      if (!check(value)) throw new TypeError("Format de données local invalide.");
+      return value;
+    } catch (error) {
+      console.warn(`Données locales ${key} ignorées.`, error);
+      return fallback;
+    }
+  };
+  const isList = value => Array.isArray(value);
+  const state = {
+    wallets: read(keys.wallets, defaultWallets, isList),
+    transactions: read(keys.transactions, [], isList),
+    payments: read(keys.payments, [], isList),
+    escrows: read(keys.escrows, [], isList),
+    agro: read(keys.agro, [], isList),
+    card: read(keys.card, { network: "CARTE DE RÉFÉRENCE · NON ÉMISE", serial: "DEMO-CARD", last4: "0000", exp: "" }, value => value && typeof value === "object" && !Array.isArray(value)),
+    config: read(keys.config, {
+      holding: "TCO Digital Hub", brand: "OKOUMÉ PAY",
+      owner: "TCHIBINDA Chrislain Olsen", pspName: "PayPal Commerce",
+      pspCheckoutUrl: "", apiBaseUrl: ""
+    }, value => value && typeof value === "object" && !Array.isArray(value))
+  };
+  const $ = id => document.getElementById(id);
+  const escapeHtml = value => String(value ?? "").replace(/[&<>"']/g, char => ({
+    "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;"
+  })[char]);
+  const format = value => new Intl.NumberFormat("fr-FR", { maximumFractionDigits: 2 }).format(Number(value) || 0);
+  const today = () => new Intl.DateTimeFormat("fr-FR", { day: "2-digit", month: "short", year: "numeric" }).format(new Date());
+  const makeId = prefix => {
+    const bytes = new Uint8Array(8);
+    crypto.getRandomValues(bytes);
+    return `${prefix}_${Array.from(bytes, byte => byte.toString(16).padStart(2, "0")).join("").toUpperCase()}`;
+  };
+  const toast = message => {
+    const element = $("toast");
+    element.textContent = message;
+    element.style.display = "block";
+    clearTimeout(toast.timer);
+    toast.timer = setTimeout(() => { element.style.display = "none"; }, 3200);
+  };
+  const persist = () => {
+    try {
+      localStorage.setItem(keys.wallets, JSON.stringify(state.wallets));
+      localStorage.setItem(keys.transactions, JSON.stringify(state.transactions));
+      localStorage.setItem(keys.payments, JSON.stringify(state.payments));
+      localStorage.setItem(keys.escrows, JSON.stringify(state.escrows));
+      localStorage.setItem(keys.agro, JSON.stringify(state.agro));
+      localStorage.setItem(keys.card, JSON.stringify(state.card));
+      localStorage.setItem(keys.config, JSON.stringify(state.config));
+      return true;
+    } catch (error) {
+      console.error("Impossible d’enregistrer les données locales.", error);
+      toast("Enregistrement local impossible. Vérifiez l’espace disponible du navigateur.");
+      return false;
+    }
+  };
+  const wallet = code => state.wallets.find(item => item.code === code);
+  const walletMarkup = item => `<div class="wallet-row"><div class="currency"><span class="coin">${escapeHtml(item.code)}</span><div><strong>${escapeHtml(item.name)}</strong><small>Portefeuille ${escapeHtml(item.code)}</small></div></div><div class="wallet-amount">${format(item.balance)} ${escapeHtml(item.symbol)}</div></div>`;
+  const transactionMarkup = item => `<tr><td><div class="tx-title">${escapeHtml(item.name)}</div><div class="tx-sub">${escapeHtml(item.detail)}</div></td><td>${escapeHtml(item.date)}</td><td><span class="status">${escapeHtml(item.status)}</span></td><td class="${item.amount >= 0 ? "amount-in" : "amount-out"}">${item.amount >= 0 ? "+" : "−"}${format(Math.abs(item.amount))} ${escapeHtml(item.currency)}</td></tr>`;
+  const validPublicUrl = value => {
+    try {
+      const url = new URL(value);
+      return url.protocol === "https:" ? url.href : "";
+    } catch {
+      return "";
+    }
+  };
+  const go = (page, focusCard = false) => {
+    const target = $(page);
+    if (!target || !target.classList.contains("page")) return;
+    document.querySelectorAll(".page").forEach(section => section.classList.toggle("active", section === target));
+    document.querySelectorAll(".nav button[data-page]").forEach(button => button.classList.toggle("active", button.dataset.page === page));
+    const navButton = document.querySelector(`.nav button[data-page="${page}"]`);
+    $("pageTitle").textContent = navButton ? navButton.textContent.trim() : "OKOUMÉ PAY";
+    $("sidebar").classList.remove("open");
+    render();
+    if (focusCard) $("cardPanel").scrollIntoView({ behavior: "smooth", block: "nearest" });
+  };
+  const switchRail = mode => {
+    $("railMobileBtn").classList.toggle("active", mode === "mobile");
+    $("railCardBtn").classList.toggle("active", mode === "card");
+  };
+  const setTransferMode = mode => {
+    $("payModeInput").value = mode;
+    $("mobileFields").hidden = mode !== "mobile";
+    $("bankFields").hidden = mode !== "bank";
+    $("mobileFields").querySelectorAll("input,select").forEach(input => { input.disabled = mode !== "mobile"; });
+    $("bankFields").querySelectorAll("input,select").forEach(input => { input.disabled = mode !== "bank"; });
+    document.querySelectorAll("[data-transfer-mode]").forEach(button => button.classList.toggle("active", button.dataset.transferMode === mode));
+    switchRail(mode === "bank" ? "card" : "mobile");
+  };
+  const updateFx = () => {
+    const from = $("fxFrom").value;
+    const to = $("fxTo").value;
+    const amount = Math.max(0, Number($("fxAmount").value) || 0);
+    $("fxResult").textContent = `${format(amount * currencies[from].rate / currencies[to].rate)} ${to}`;
+    $("fxRate").textContent = `1 ${from} ≈ ${format(currencies[from].rate / currencies[to].rate)} ${to} · taux indicatif`;
+  };
+  const updateMonthStats = () => {
+    const credits = state.transactions.filter(item => item.currency === "XAF" && item.amount > 0).reduce((sum, item) => sum + item.amount, 0);
+    const debits = state.transactions.filter(item => item.currency === "XAF" && item.amount < 0).reduce((sum, item) => sum + Math.abs(item.amount), 0);
+    $("totalIn").textContent = format(credits);
+    $("totalOut").textContent = format(debits);
+    $("analyticsVolume").textContent = format(credits + debits);
+  };
+  const render = () => {
+    const xaf = wallet("XAF") || { balance: 0 };
+    $("totalBalance").textContent = format(xaf.balance);
+    $("heroBalance").textContent = `${format(xaf.balance)} FCFA`;
+    $("txCount").textContent = String(state.transactions.length);
+    $("analyticsCount").textContent = String(state.transactions.length);
+    updateMonthStats();
+    $("gatewayBadge").textContent = state.config.pspCheckoutUrl ? `${state.config.pspName || "Prestataire"} · URL enregistrée` : "Non connecté";
+    $("gatewayBadge").className = state.config.pspCheckoutUrl ? "status" : "status pending";
+    $("miniWallets").innerHTML = state.wallets.slice(0, 4).map(walletMarkup).join("");
+    $("walletCards").innerHTML = state.wallets.map(item => `<article class="card"><div class="stat-top">${escapeHtml(item.code)}<span class="stat-icon">◉</span></div><div class="stat-value">${format(item.balance)}</div><div class="muted">${escapeHtml(item.name)}</div></article>`).join("");
+    $("walletDetails").innerHTML = state.wallets.map(walletMarkup).join("");
+    $("visNetwork").textContent = state.card.network || "CARTE DE RÉFÉRENCE · NON ÉMISE";
+    $("visNumber").textContent = `•••• •••• •••• ${(String(state.card.last4 || "").replace(/\D/g, "").slice(-4) || "0000")}`;
+    $("visHolder").textContent = state.config.owner || "TCO DIGITAL HUB";
+    $("visSerial").textContent = state.card.serial || "DEMO-CARD";
+    $("visExp").textContent = state.card.exp || "—";
+    $("cardProfileForm").elements.network.value = state.card.network || "CARTE DE RÉFÉRENCE · NON ÉMISE";
+    $("cardProfileForm").elements.serial.value = state.card.serial || "DEMO-CARD";
+    $("cardProfileForm").elements.last4.value = String(state.card.last4 || "0000").slice(-4);
+    $("cardProfileForm").elements.exp.value = state.card.exp || "";
+    $("recentRows").innerHTML = state.transactions.length ? state.transactions.slice(0, 5).map(transactionMarkup).join("") : '<tr><td colspan="4" class="empty">Aucune opération enregistrée.</td></tr>';
+    $("allRows").innerHTML = state.transactions.length ? state.transactions.map((item, index) => `<tr><td><div class="tx-title">${escapeHtml(item.name)}</div><div class="tx-sub">${escapeHtml(item.detail)}</div></td><td>${escapeHtml(item.date)}</td><td>${escapeHtml(item.ref)}</td><td><span class="status">${escapeHtml(item.status)}</span></td><td class="${item.amount >= 0 ? "amount-in" : "amount-out"}">${item.amount >= 0 ? "+" : "−"}${format(Math.abs(item.amount))} ${escapeHtml(item.currency)}</td><td><button class="button danger" type="button" data-delete-tx="${index}">Supprimer</button></td></tr>`).join("") : '<tr><td colspan="6" class="empty">Historique vide.</td></tr>';
+    $("paymentRows").innerHTML = state.payments.length ? state.payments.map((item, index) => {
+      const checkoutUrl = validPublicUrl(item.checkoutUrl || "");
+      return `<tr><td>${escapeHtml(item.ref)}</td><td>${escapeHtml(item.description)}</td><td>${format(item.amount)} ${escapeHtml(item.currency)}</td><td><span class="status pending">Référence non payable</span>${checkoutUrl ? ` <a class="button light" href="${escapeHtml(checkoutUrl)}" target="_blank" rel="noopener noreferrer">Ouvrir PSP</a>` : ""} <button class="button light" type="button" data-copy-ref="${index}">Copier réf.</button> <button class="button danger" type="button" data-delete-payment="${index}">×</button></td></tr>`;
+    }).join("") : '<tr><td colspan="4" class="empty">Aucune référence créée.</td></tr>';
+    $("escrowList").innerHTML = state.escrows.length ? state.escrows.map((item, index) => `<div class="wallet-row"><div><strong>${escapeHtml(item.description)}</strong><div class="tx-sub">${escapeHtml(item.buyer)} → ${escapeHtml(item.seller)} · Prototype non financé</div></div><div><strong>${format(item.amount)} ${escapeHtml(item.currency)}</strong> <button class="button danger" type="button" data-delete-escrow="${index}">×</button></div></div>`).join("") : '<div class="empty">Aucun dossier de démonstration.</div>';
+    $("agroList").innerHTML = state.agro.length ? state.agro.map((item, index) => `<div class="wallet-row agro-row"><div><strong>${escapeHtml(item.commodity)} — ${format(item.quantity)} kg (${escapeHtml(item.region)})</strong><div class="tx-sub">${escapeHtml(item.producer)} · ${escapeHtml(item.id)}</div><div class="hash-full">SHA-256 : ${escapeHtml(item.hash)}</div></div><button class="button danger" type="button" data-delete-lot="${index}">×</button></div>`).join("") : '<div class="empty">Aucun lot enregistré.</div>';
+    $("beneficiariesList").innerHTML = publicChannels.map(item => `<div class="wallet-row"><div><strong>${escapeHtml(item.name)}</strong><div class="tx-sub">${escapeHtml(item.channel)} · ${escapeHtml(item.contact)}</div></div><span class="status pending">Non connecté</span></div>`).join("");
+    $("platformLinksGrid").innerHTML = platforms.map(item => `<article class="platform-card"><div><strong>${escapeHtml(item.name)}</strong><div class="tx-sub">${escapeHtml(item.desc)}</div></div><a class="button light" href="${escapeHtml(item.url)}" target="_blank" rel="noopener noreferrer">Site du prestataire ↗</a></article>`).join("");
+    $("pspName").value = state.config.pspName || "PayPal Commerce";
+    $("pspCheckoutUrl").value = state.config.pspCheckoutUrl || "";
+    $("apiBaseUrl").value = state.config.apiBaseUrl || "";
+    $("setHolding").value = state.config.holding || "TCO Digital Hub";
+    $("setBrand").value = state.config.brand || "OKOUMÉ PAY";
+    $("setOwner").value = state.config.owner || "TCHIBINDA Chrislain Olsen";
+    updateFx();
+  };
+  const recordTransaction = ({ name, detail, amount, currency, status = "Démo" }) => {
+    state.transactions.unshift({ name, detail, amount, currency, status, date: today(), ref: makeId("OKP") });
+    return persist();
+  };
+  const openModal = (title, content) => {
+    $("modalTitle").textContent = title;
+    $("modalContent").innerHTML = content;
+    $("modalBg").classList.add("show");
+  };
+  const closeModal = () => $("modalBg").classList.remove("show");
+  const openEntryModal = () => {
+    openModal("Ajouter une opération locale", `<form id="entryForm"><div class="field"><label>Libellé</label><input name="name" maxlength="120" required></div><div class="field"><label>Type</label><select name="type"><option value="in">Entrée (+)</option><option value="out">Sortie (−)</option></select></div><div class="form-grid"><div class="field"><label>Montant de démonstration</label><input name="amount" type="number" step="0.01" min="0.01" required></div><div class="field"><label>Devise</label><select name="currency">${Object.keys(currencies).map(code => `<option>${code}</option>`).join("")}</select></div></div><button class="button" type="submit">Enregistrer localement</button><p class="muted">Cela ne correspond pas à un dépôt ni à un paiement reçu.</p></form>`);
+    $("entryForm").addEventListener("submit", event => {
+      event.preventDefault();
+      const fields = new FormData(event.currentTarget);
+      const amount = Number(fields.get("amount")) * (fields.get("type") === "in" ? 1 : -1);
+      if (!Number.isFinite(amount) || amount === 0) return toast("Montant invalide.");
+      const item = wallet(fields.get("currency"));
+      if (!item) return toast("Devise inconnue.");
+      item.balance = Math.max(0, item.balance + amount);
+      if (!recordTransaction({ name: fields.get("name"), detail: "Saisie de démonstration locale", amount, currency: item.code })) return;
+      closeModal(); render(); toast("Opération locale enregistrée — aucun fonds déplacé.");
+    });
+    $("btnResetAll").addEventListener("click", () => {
+      Object.values(keys).forEach(key => localStorage.removeItem(key));
+      location.reload();
+    });
+  };
+  const openPaymentModal = () => {
+    openModal("Créer une référence de paiement", `<form id="paymentForm"><div class="field"><label>Description</label><input name="description" maxlength="160" required></div><div class="form-grid"><div class="field"><label>Montant indicatif</label><input name="amount" type="number" min="1" step="0.01" required></div><div class="field"><label>Devise</label><select name="currency"><option>XAF</option><option>EUR</option><option>USD</option></select></div></div><p class="warn">Cette référence n’est pas un lien d’encaissement. Connectez un checkout agréé pour recevoir un paiement.</p><button class="button" type="submit">Créer la référence</button></form>`);
+    $("paymentForm").addEventListener("submit", event => {
+      event.preventDefault();
+      const fields = new FormData(event.currentTarget);
+      state.payments.unshift({ ref: makeId("PAY"), description: fields.get("description"), amount: Number(fields.get("amount")), currency: fields.get("currency"), checkoutUrl: validPublicUrl(state.config.pspCheckoutUrl) });
+      if (!persist()) return;
+      closeModal(); render(); toast("Référence locale créée; elle ne peut pas encaisser.");
+    });
+  };
+  const exportCsv = () => {
+    const safeCell = value => {
+      const text = String(value ?? "");
+      return `"${(/^[\s]*[=+\-@]/.test(text) ? `'${text}` : text).replace(/"/g, '""')}"`;
+    };
+    const data = [["Operation", "Date", "Reference", "Status", "Amount", "Currency"], ...state.transactions.map(item => [item.name, item.date, item.ref, item.status, item.amount, item.currency])];
+    const anchor = document.createElement("a");
+    anchor.href = URL.createObjectURL(new Blob(["\ufeff", data.map(row => row.map(safeCell).join(";")).join("\n")], { type: "text/csv;charset=utf-8" }));
+    anchor.download = "okoume-pay-transactions.csv";
+    anchor.click();
+    URL.revokeObjectURL(anchor.href);
+  };
+  const sha256 = async value => {
+    if (!crypto.subtle) throw new Error("Calcul SHA-256 indisponible dans ce contexte. Ouvrez le site sur HTTPS.");
+    const digest = await crypto.subtle.digest("SHA-256", new TextEncoder().encode(value));
+    return Array.from(new Uint8Array(digest), byte => byte.toString(16).padStart(2, "0")).join("");
+  };
 
-document.addEventListener("click",(event)=>{
- const action=event.target.closest("[data-action]")?.dataset.action;
- if(!action)return;
- const actions={
-  "notifications":()=>notify("Aucune nouvelle notification."),
-  "transfer-modal":()=>openModal("transfer"),
-  "payment-modal":()=>openModal("payment"),
-  "go-wallets":()=>go("wallets"),
-  "go-transactions":()=>go("transactions"),
-  "go-exchange":()=>go("exchange"),
-  "go-business":()=>go("business"),
-  "go-analytics":()=>go("analytics"),
-  "checkout-info":()=>notify("Module Checkout : intégration prestataire requise."),
-  "subscriptions-info":()=>notify("Abonnements : fonctionnalité à connecter à un prestataire."),
-  "export-csv":()=>exportCSV(),
-  "fx-info":()=>notify("La conversion réelle nécessite un prestataire FX agréé."),
-  "billing-info":()=>notify("La facturation sera activée dans le module serveur."),
-  "reset-local":()=>{localStorage.clear();location.reload()},
-  "close-modal":()=>closeModal()
- };
- actions[action]?.();
-});
+  document.querySelector(".nav").addEventListener("click", event => {
+    const button = event.target.closest("button[data-page]");
+    if (button) go(button.dataset.page);
+  });
+  $("menuBtn").addEventListener("click", () => $("sidebar").classList.toggle("open"));
+  $("themeBtn").addEventListener("click", () => {
+    const dark = document.body.classList.toggle("dark");
+    localStorage.setItem(keys.theme, String(dark));
+  });
+  if (localStorage.getItem(keys.theme) === "true") document.body.classList.add("dark");
+  $("railMobileBtn").addEventListener("click", () => { switchRail("mobile"); go("transfers"); setTransferMode("mobile"); });
+  $("railCardBtn").addEventListener("click", () => { switchRail("card"); go("wallets", true); });
+  $("btnSwitchToMobile").addEventListener("click", () => { go("transfers"); setTransferMode("mobile"); });
+  document.querySelectorAll("[data-transfer-mode]").forEach(button => button.addEventListener("click", () => setTransferMode(button.dataset.transferMode)));
+  ["fxAmount", "fxFrom", "fxTo"].forEach(id => $(id).addEventListener("input", updateFx));
+  $("modalClose").addEventListener("click", closeModal);
+  $("modalBg").addEventListener("click", event => { if (event.target === $("modalBg")) closeModal(); });
+  $("langSelect").addEventListener("change", event => {
+    if (event.target.value !== "fr") toast("Les traductions seront disponibles dans une prochaine version.");
+  });
+  document.addEventListener("click", async event => {
+    const action = event.target.closest("[data-action]")?.dataset.action;
+    if (action === "entry-modal") openEntryModal();
+    if (action === "payment-modal") openPaymentModal();
+    if (action === "transfer-modal" || action === "go-transfers") { go("transfers"); setTransferMode("mobile"); }
+    if (action === "go-card") { switchRail("card"); go("wallets", true); }
+    if (action === "go-connect") go("connect");
+    if (action === "go-wallets") go("wallets");
+    if (action === "go-transactions") go("transactions");
+    if (action === "go-exchange") go("exchange");
+    if (action === "go-business") go("business");
+    if (action === "go-analytics") go("analytics");
+    if (action === "checkout-info") toast("Checkout indisponible avant intégration d’un prestataire.");
+    if (action === "subscriptions-info") toast("Abonnements non configurés.");
+    if (action === "fx-info") toast("Taux indicatifs uniquement; aucune conversion réelle.");
+    if (action === "billing-info") toast("Facturation non connectée à un service.");
+    if (action === "export-csv") exportCsv();
+    if (action === "reset-local" || action === "reset-all") {
+      Object.values(keys).forEach(key => localStorage.removeItem(key));
+      location.reload();
+    }
+  });
+  $("walletAdjustForm").addEventListener("submit", event => {
+    event.preventDefault();
+    const fields = new FormData(event.currentTarget);
+    const item = wallet(fields.get("currency"));
+    const balance = Number(fields.get("balance"));
+    if (!item || !Number.isFinite(balance) || balance < 0) return toast("Solde ou devise invalide.");
+    item.balance = balance;
+    if (!persist()) return;
+    render(); toast("Solde de démonstration mis à jour localement.");
+  });
+  $("btnResetWallets").addEventListener("click", () => {
+    state.wallets.forEach(item => { item.balance = 0; });
+    if (!persist()) return;
+    render(); toast("Soldes de démonstration remis à zéro.");
+  });
+  $("btnClearTx").addEventListener("click", () => {
+    state.transactions = [];
+    if (!persist()) return;
+    render(); toast("Historique local effacé.");
+  });
+  $("cardProfileForm").addEventListener("submit", event => {
+    event.preventDefault();
+    const fields = new FormData(event.currentTarget);
+    state.card = {
+      network: String(fields.get("network") || "").replace(/\d+/g, "").slice(0, 60),
+      serial: String(fields.get("serial") || "").replace(/\d+/g, "").slice(0, 60),
+      last4: String(fields.get("last4") || "").replace(/\D/g, "").slice(-4) || "0000",
+      exp: /^(0[1-9]|1[0-2])\/\d{2}$/.test(String(fields.get("exp") || "")) ? String(fields.get("exp")) : ""
+    };
+    if (!persist()) return;
+    render(); toast("Fiche de référence mise à jour; aucun numéro complet stocké.");
+  });
+  $("transferForm").addEventListener("submit", event => {
+    event.preventDefault();
+    const fields = new FormData(event.currentTarget);
+    const amount = Number(fields.get("amount"));
+    const currency = fields.get("currency");
+    if (!Number.isFinite(amount) || amount <= 0 || !currencies[currency]) return toast("Montant ou devise invalide.");
+    const bank = fields.get("payMode") === "bank";
+    const name = String(fields.get("beneficiary") || "").slice(0, 120);
+    const channel = bank ? `Bancaire (${String(fields.get("bankName") || "non configuré").slice(0, 60)})` : String(fields.get("channel") || "Mobile Money");
+    const detail = bank ? `${name} · simulation bancaire` : `${name} · ${channel}`;
+    if (!recordTransaction({ name: `Simulation ${channel}`, detail, amount: -amount, currency })) return;
+    $("transferActionBox").textContent = "Simulation enregistrée localement. Aucun fonds déplacé; aucune donnée bancaire ou de téléphone n’a été conservée.";
+    $("transferActionBox").className = "notice";
+    event.currentTarget.reset();
+    setTransferMode("mobile");
+    render(); toast("Simulation enregistrée — aucun transfert réel effectué.");
+  });
+  $("escrowForm").addEventListener("submit", event => {
+    event.preventDefault();
+    const fields = new FormData(event.currentTarget);
+    const amount = Number(fields.get("amount"));
+    if (!Number.isFinite(amount) || amount <= 0) return toast("Montant invalide.");
+    state.escrows.unshift({
+      description: String(fields.get("description")).slice(0, 160),
+      buyer: String(fields.get("buyer")).slice(0, 100),
+      seller: String(fields.get("seller")).slice(0, 100),
+      amount, currency: fields.get("currency"), status: "Non financé · Démo"
+    });
+    if (!persist()) return;
+    event.currentTarget.reset(); render(); toast("Dossier local créé; aucun fonds n’est conservé.");
+  });
+  $("agroForm").addEventListener("submit", async event => {
+    event.preventDefault();
+    const fields = new FormData(event.currentTarget);
+    try {
+      const id = makeId("LOT");
+      const hash = await sha256(`${id}|${fields.get("producer")}|${fields.get("commodity")}|${fields.get("region")}|${fields.get("quantity")}|${Date.now()}`);
+      state.agro.unshift({
+        id, producer: String(fields.get("producer")).slice(0, 120),
+        commodity: fields.get("commodity"), region: String(fields.get("region")).slice(0, 120),
+        quantity: Number(fields.get("quantity")), hash
+      });
+      if (!persist()) return;
+      event.currentTarget.reset(); render(); toast("Lot enregistré localement; empreinte calculée.");
+    } catch (error) {
+      console.error("Échec du calcul SHA-256.", error);
+      toast(error.message);
+    }
+  });
+  $("connectForm").addEventListener("submit", async event => {
+    event.preventDefault();
+    const checkout = $("pspCheckoutUrl").value.trim();
+    const apiUrl = $("apiBaseUrl").value.trim();
+    if ((checkout && !validPublicUrl(checkout)) || (apiUrl && !validPublicUrl(apiUrl))) return toast("Utilisez des URL HTTPS valides; les identifiants API ne sont pas acceptés.");
+    state.config.pspName = $("pspName").value.trim().slice(0, 80) || "PayPal Commerce";
+    state.config.pspCheckoutUrl = checkout;
+    state.config.apiBaseUrl = apiUrl;
+    if (!persist()) return;
+    render();
+    if (!apiUrl) return toast("URL enregistrées dans ce navigateur. Aucun prestataire connecté.");
+    try {
+      const response = await fetch(`${apiUrl.replace(/\/+$/, "")}/api/health`, { method: "GET", mode: "cors" });
+      if (!response.ok) throw new Error(`Le backend répond avec le statut ${response.status}.`);
+      toast("Backend joignable. Cela ne connecte pas le traitement des paiements.");
+    } catch (error) {
+      console.error("Vérification du backend impossible.", error);
+      toast("URL enregistrées, mais le backend n’est pas joignable depuis cette page.");
+    }
+  });
+  $("profileForm").addEventListener("submit", event => {
+    event.preventDefault();
+    state.config.holding = $("setHolding").value.trim().slice(0, 120) || "TCO Digital Hub";
+    state.config.brand = $("setBrand").value.trim().slice(0, 120) || "OKOUMÉ PAY";
+    state.config.owner = $("setOwner").value.trim().slice(0, 120) || "TCHIBINDA Chrislain Olsen";
+    if (!persist()) return;
+    render(); toast("Profil enregistré localement.");
+  });
+  $("dateLabel").textContent = new Intl.DateTimeFormat("fr-FR", { weekday: "long", day: "numeric", month: "long", year: "numeric" }).format(new Date()).toUpperCase();
+  document.addEventListener("click", event => {
+    const button = event.target.closest("[data-delete-tx],[data-delete-payment],[data-delete-escrow],[data-delete-lot],[data-copy-ref]");
+    if (!button) return;
+    if (button.hasAttribute("data-delete-tx")) state.transactions.splice(Number(button.dataset.deleteTx), 1);
+    else if (button.hasAttribute("data-delete-payment")) state.payments.splice(Number(button.dataset.deletePayment), 1);
+    else if (button.hasAttribute("data-delete-escrow")) state.escrows.splice(Number(button.dataset.deleteEscrow), 1);
+    else if (button.hasAttribute("data-delete-lot")) state.agro.splice(Number(button.dataset.deleteLot), 1);
+    else if (button.hasAttribute("data-copy-ref")) {
+      const item = state.payments[Number(button.dataset.copyRef)];
+      if (!item) return;
+      navigator.clipboard.writeText(item.ref).then(() => toast("Référence copiée."), error => {
+        console.error("Impossible de copier la référence.", error);
+        toast(`Référence : ${item.ref}`);
+      });
+      return;
+    }
+    if (persist()) render();
+  });
+  render();
+})();
