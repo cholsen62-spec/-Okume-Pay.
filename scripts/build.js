@@ -1,49 +1,45 @@
-const fs = require("node:fs/promises");
+"use strict";
+
+const fs = require("node:fs");
 const path = require("node:path");
 
-const root = path.resolve(__dirname, "..");
-const output = path.join(root, "dist");
+const rootDir = path.resolve(__dirname, "..");
+const distDir = path.join(rootDir, "dist");
 
-const files = [
+const staticFiles = [
   "index.html",
-  "404.html",
-  "payment.html",
-  "privacy.html",
-  "terms.html",
   "styles.css",
   "app.js",
-  "payment.js",
-  "favicon.svg",
+  "favicon.svg"
 ];
 
-async function copyIfExists(src, dest) {
-  try {
-    await fs.copyFile(src, dest);
-  } catch (err) {
-    if (err.code !== "ENOENT") throw err;
-  }
-}
+function build() {
+  fs.rmSync(distDir, { recursive: true, force: true });
+  fs.mkdirSync(distDir, { recursive: true });
 
-async function build() {
-  await fs.rm(output, { recursive: true, force: true });
-  await fs.mkdir(output, { recursive: true });
+  const copied = [];
 
-  for (const file of files) {
-    const fromPublic = path.join(root, "public", file);
-    const fromRoot = path.join(root, file);
-    const dest = path.join(output, file);
-
-    // Priorité à public/<file> s'il existe, sinon <file> à la racine
-    try {
-      await fs.access(fromPublic);
-      await fs.copyFile(fromPublic, dest);
-    } catch {
-      await copyIfExists(fromRoot, dest);
+  for (const file of staticFiles) {
+    const srcPath = path.join(rootDir, file);
+    if (!fs.existsSync(srcPath)) {
+      if (file === "index.html") {
+        throw new Error(`Fichier requis introuvable : ${file}`);
+      }
+      continue;
     }
+
+    const destPath = path.join(distDir, file);
+    fs.copyFileSync(srcPath, destPath);
+    copied.push(file);
   }
+
+  console.log(
+    JSON.stringify({
+      event: "build_complete",
+      outputDir: "dist",
+      files: copied
+    })
+  );
 }
 
-build().catch((error) => {
-  console.error("Failed to build the static site:", error);
-  process.exitCode = 1;
-});
+build();
