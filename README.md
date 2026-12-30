@@ -47,6 +47,8 @@ npm test
 
 Le workflow Pages construit le site à chaque push sur `main`. Dans GitHub, choisir **Settings → Pages → Build and deployment → Source: GitHub Actions**. Pour le serveur Express, utiliser HTTPS et un disque persistant pour SQLite. Faire vérifier les mentions légales par un conseil compétent avant diffusion.
 
+Pour Cloudflare Pages, choisir la racine du dépôt comme répertoire du projet, le préréglage **None**, la commande de construction `npm run build` et le répertoire de sortie `dist`. Le champ de commande Cloudflare doit contenir uniquement la commande shell, et non une instruction en langage naturel. Ce build publie l’interface statique; l’API Express reste un déploiement séparé.
+
 ## Déploiement du serveur (optionnel)
 
 1. Placer ce dossier dans un dépôt GitHub et le connecter à Render via le Blueprint `render.yaml`.
